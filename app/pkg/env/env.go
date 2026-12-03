@@ -100,6 +100,9 @@ type config struct {
 		Sql        bool   `env:"LOG_SQL,default=false"`
 		File       bool   `env:"LOG_FILE,default=false"`
 		OutputFile string `env:"LOG_FILE_OUTPUT,default=logs/output.log"`
+		// Any Sentry-compatible DSN (Sentry, GlitchTip, Rustrak, Bugsink); errors are reported only when set
+		SentryDSN         string `env:"LOG_SENTRY_DSN"`
+		SentryEnvironment string `env:"LOG_SENTRY_ENVIRONMENT,default=production"`
 	}
 	OAuth struct {
 		Google struct {

@@ -29,6 +29,7 @@ import (
 	_ "github.com/getfider/fider/app/services/httpclient"
 	_ "github.com/getfider/fider/app/services/log/console"
 	_ "github.com/getfider/fider/app/services/log/file"
+	logsentry "github.com/getfider/fider/app/services/log/sentry"
 	_ "github.com/getfider/fider/app/services/log/sql"
 	_ "github.com/getfider/fider/app/services/oauth"
 	_ "github.com/getfider/fider/app/services/sqlstore/postgres"
@@ -110,6 +111,7 @@ func listenSignals(e *web.Engine) int {
 		switch s {
 		case syscall.SIGINT, syscall.SIGTERM:
 			err := e.Stop()
+			logsentry.Flush()
 			if err != nil {
 				return 1
 			}
