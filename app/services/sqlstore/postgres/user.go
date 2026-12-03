@@ -127,7 +127,7 @@ func getUserByAPIKey(ctx context.Context, q *query.GetUserByAPIKey) error {
 	return using(ctx, func(trx *dbx.Trx, tenant *entity.Tenant, user *entity.User) error {
 		result, err := queryUser(ctx, trx, "api_key = $1 AND tenant_id = $2", q.APIKey, tenant.ID)
 		if err != nil {
-			return errors.Wrap(err, "failed to get user with API Key '%s'", q.APIKey)
+			return errors.Wrap(err, "failed to get user by API Key")
 		}
 		q.Result = result
 		return nil

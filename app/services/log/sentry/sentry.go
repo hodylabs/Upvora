@@ -44,8 +44,8 @@ func (s Service) Init() {
 		SendDefaultPII: false,
 	})
 	if err != nil {
-		// A bad DSN must not stop the board from starting.
-		stdLog.Printf("sentry: error reporting disabled: %v", err)
+		// A bad DSN must not stop the board from starting. err can echo the DSN, so it is not printed.
+		stdLog.Print("sentry: error reporting disabled: LOG_SENTRY_DSN is not a valid DSN")
 		return
 	}
 	bus.AddListener(logError)
@@ -92,15 +92,20 @@ func newEvent(ctx context.Context, c *cmd.LogError) *sentrygo.Event {
 }
 
 var (
-	emailRe  = regexp.MustCompile(`[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}`)
+	emailRe  = regexp.MustCompile(`(?i)[a-z0-9._%+-]+(?:@|%40)[a-z0-9.-]+\.[a-z]{2,}`)
 	secretRe = regexp.MustCompile(`(?i)\b(k|key|code|token|state|access_token|refresh_token|id_token|password|secret|client_secret)=[^&\s"']+`)
+	quotedRe = regexp.MustCompile(`(?i)("?\b(?:api[ _-]?key|key|token|access_token|refresh_token|id_token|password|secret|client_secret)"?\s*[:=]?\s*)("[^"]*"|'[^']*')`)
 	bearerRe = regexp.MustCompile(`(?i)\bbearer\s+[A-Za-z0-9._~+/=-]+`)
+	apiKeyRe = regexp.MustCompile(`\b(?:sk|pk|rk|xox[abpr])[-_][A-Za-z0-9_-]{16,}`)
 )
 
 // Scrub removes email addresses, sign-in keys and tokens. The tracker has no
 // server-side scrubbing of its own, so nothing personal may leave here.
+// shortcut: a blocklist, so secrets must also stay out of error text at the source.
 func Scrub(s string) string {
 	s = emailRe.ReplaceAllString(s, "[email]")
 	s = secretRe.ReplaceAllString(s, "$1=[redacted]")
+	s = quotedRe.ReplaceAllString(s, `$1"[redacted]"`)
+	s = apiKeyRe.ReplaceAllString(s, "[redacted]")
 	return bearerRe.ReplaceAllString(s, "Bearer [redacted]")
 }

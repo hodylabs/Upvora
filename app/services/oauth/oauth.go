@@ -365,7 +365,7 @@ func getOAuthRawProfile(ctx context.Context, q *query.GetOAuthRawProfile) error 
 	}
 
 	if req.ResponseStatusCode != 200 {
-		return errors.New("Failed to request profile. Status Code: %d. Body: %s", req.ResponseStatusCode, string(req.ResponseBody))
+		return errors.New("Failed to request profile. Status Code: %d", req.ResponseStatusCode) // body left out: it can carry tokens or personal data
 	}
 
 	q.Result = string(req.ResponseBody)

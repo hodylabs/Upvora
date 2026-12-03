@@ -18,6 +18,9 @@ func TestScrub(t *testing.T) {
 	Expect(Scrub("GET /signin/verify?k=abc123&x=1")).Equals("GET /signin/verify?k=[redacted]&x=1")
 	Expect(Scrub("POST /oauth2/token code=xyz refresh_token=r1")).Equals("POST /oauth2/token code=[redacted] refresh_token=[redacted]")
 	Expect(Scrub("Authorization: Bearer eyJ.a-b_c")).Equals("Authorization: Bearer [redacted]")
+	Expect(Scrub(`body {"access_token":"t0k","email":"a%40b.com"}`)).Equals(`body {"access_token":"[redacted]","email":"[email]"}`)
+	Expect(Scrub("lookup by API Key 'abc' failed")).Equals(`lookup by API Key "[redacted]" failed`)
+	Expect(Scrub("401 from provider for sk-proj-abcdefghijklmnop1234")).Equals("401 from provider for [redacted]")
 	Expect(Scrub("nothing personal here")).Equals("nothing personal here")
 }
 
