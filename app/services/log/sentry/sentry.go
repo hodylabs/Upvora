@@ -80,6 +80,10 @@ func newEvent(ctx context.Context, c *cmd.LogError) *sentrygo.Event {
 	ev := sentrygo.NewEvent()
 	ev.Level = sentrygo.LevelError
 	ev.Message = Scrub(text)
+	if group != text {
+		// Trackers title an issue by the first line; lead with the root cause, not "Error Trace:".
+		ev.Message = Scrub(group + "\n\n" + text)
+	}
 	// Group by the root cause, not the wrapping trace, so one bug is one issue.
 	ev.Fingerprint = []string{Scrub(group)}
 	props := log.GetProperties(ctx)

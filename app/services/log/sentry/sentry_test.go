@@ -34,6 +34,7 @@ func TestNewEvent_Error(t *testing.T) {
 	root := errors.New("send to bob@example.com failed")
 	ev := newEvent(ctx, &cmd.LogError{Err: errors.Wrap(root, "failed to notify")})
 
+	Expect(strings.HasPrefix(ev.Message, "send to [email] failed")).IsTrue() // title = root cause
 	Expect(ev.Message).ContainsSubstring("failed to notify")
 	Expect(ev.Message).ContainsSubstring("[email]")
 	Expect(strings.Contains(ev.Message, "bob@example.com")).IsFalse()
