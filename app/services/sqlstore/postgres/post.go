@@ -160,11 +160,18 @@ func setPostResponse(ctx context.Context, c *cmd.SetPostResponse) error {
 			respondedAt = c.Post.Response.RespondedAt
 		}
 
-		// Leaving "duplicate" undoes the merge. Deleting does not: the merged content stays on the original.
+		// Leaving "duplicate" undoes the merge. Deleting does not: the merged content stays on the
+		// original, and its votes become permanent so unmerging another idea can't remove them.
 		if c.StatusSlug != enum.PostDeleted.Name() {
 			if err := unmergePost(trx, tenant, user, c.Post.ID); err != nil {
 				return err
 			}
+		} else if _, err := trx.Execute(`
+			UPDATE post_votes v SET merged_from_id = NULL
+			FROM posts p JOIN post_votes pv ON pv.post_id = p.id
+			WHERE p.id = $1 AND p.tenant_id = $2 AND v.post_id = p.original_id AND v.user_id = pv.user_id
+			`, c.Post.ID, tenant.ID); err != nil {
+			return errors.Wrap(err, "failed to keep votes of deleted post with id '%d'", c.Post.ID)
 		}
 
 		_, err := trx.Execute(`
@@ -242,14 +249,14 @@ func unmergePost(trx *dbx.Trx, tenant *entity.Tenant, user *entity.User, postID 
 	// Only an unedited copy of the note is removed; anything the team changed since stays.
 	_, err = trx.Execute(`
 	UPDATE post_internal_notes o
-	SET content = REPLACE(REPLACE(o.content, E'\n\n' || m.block, ''), m.block, ''), updated_at = NOW()
+	SET content = BTRIM(REPLACE(E'\n\n' || o.content || E'\n\n', m.block, E'\n\n'), E'\n'), updated_at = NOW()
 	FROM (
-		SELECT p.tenant_id, p.original_id, '--- Merged from #' || p.number || ' ---' || E'\n' || n.content AS block
+		SELECT p.tenant_id, p.original_id, E'\n\n--- Merged from #' || p.number || ' ---' || E'\n' || n.content || E'\n\n' AS block
 		FROM posts p
 		JOIN post_internal_notes n ON n.post_id = p.id AND n.tenant_id = p.tenant_id AND n.content <> ''
 		WHERE p.id = $1 AND p.tenant_id = $2
 	) m
-	WHERE o.post_id = m.original_id AND o.tenant_id = m.tenant_id AND POSITION(m.block IN o.content) > 0
+	WHERE o.post_id = m.original_id AND o.tenant_id = m.tenant_id AND POSITION(m.block IN E'\n\n' || o.content || E'\n\n') > 0
 	`, postID, tenant.ID)
 	if err != nil {
 		return errors.Wrap(err, "failed to unmerge internal note of post with id '%d'", postID)

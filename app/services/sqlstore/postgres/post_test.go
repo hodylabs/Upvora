@@ -769,6 +769,36 @@ func TestPostStorage_Unmerge(t *testing.T) {
 	expect(wrong.Result, 2, 2)
 }
 
+func TestPostStorage_Unmerge_KeepsDeletedIdeasVoteAndEditedNote(t *testing.T) {
+	SetupDatabaseTest(t)
+	defer TeardownDatabaseTest()
+
+	target := &cmd.AddNewPost{Title: "Target", Description: "target"}
+	first := &cmd.AddNewPost{Title: "First", Description: "first"}
+	second := &cmd.AddNewPost{Title: "Second", Description: "second"}
+	Expect(bus.Dispatch(jonSnowCtx, target, first, second)).IsNil()
+	Expect(bus.Dispatch(jonSnowCtx,
+		&cmd.AddVote{Post: first.Result, User: aryaStark},
+		&cmd.AddVote{Post: second.Result, User: aryaStark},
+		&cmd.SetInternalNote{Post: first.Result, Content: "ship"},
+		&cmd.MarkPostAsDuplicate{Post: first.Result, Original: target.Result},
+		&cmd.MarkPostAsDuplicate{Post: second.Result, Original: target.Result},
+		&cmd.SetPostResponse{Post: second.Result, StatusSlug: "deleted"},
+	)).IsNil()
+
+	note := &query.GetInternalNote{PostID: target.Result.ID}
+	Expect(bus.Dispatch(jonSnowCtx, note)).IsNil()
+	edited := note.Result.Content + "ping blocked"
+	Expect(bus.Dispatch(jonSnowCtx, &cmd.SetInternalNote{Post: target.Result, Content: edited})).IsNil()
+
+	Expect(bus.Dispatch(jonSnowCtx, &cmd.SetPostResponse{Post: first.Result, StatusSlug: "open"})).IsNil()
+
+	get := &query.GetPostByID{PostID: target.Result.ID}
+	Expect(bus.Dispatch(jonSnowCtx, get, note)).IsNil()
+	Expect(get.Result.VotesCount).Equals(1)
+	Expect(note.Result.Content).Equals(edited)
+}
+
 func TestPostStorage_SetResponse_AsDeleted(t *testing.T) {
 	SetupDatabaseTest(t)
 	defer TeardownDatabaseTest()
