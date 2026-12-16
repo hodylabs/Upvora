@@ -87,16 +87,25 @@ export class ResponseModal extends React.Component<ResponseModalProps, ResponseM
                 </span>
               </>
             ) : (
-              <TextArea
-                field="text"
-                onChange={this.setText}
-                value={this.state.text}
-                minRows={5}
-                placeholder={i18n._({
-                  id: "showpost.responseform.text.placeholder",
-                  message: "What's going on with this post? Let your users know what are your plans...",
-                })}
-              />
+              <>
+                {postStatusValue(this.props.post) === PostStatus.Duplicate.value && (
+                  <span className="text-muted">
+                    <Trans id="showpost.responseform.message.unmerge">
+                      This will unmerge the idea: the votes and comments it added to the other idea are removed from there.
+                    </Trans>
+                  </span>
+                )}
+                <TextArea
+                  field="text"
+                  onChange={this.setText}
+                  value={this.state.text}
+                  minRows={5}
+                  placeholder={i18n._({
+                    id: "showpost.responseform.text.placeholder",
+                    message: "What's going on with this post? Let your users know what are your plans...",
+                  })}
+                />
+              </>
             )}
           </Form>
         </Modal.Content>

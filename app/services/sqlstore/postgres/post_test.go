@@ -2,8 +2,8 @@ package postgres_test
 
 import (
 	"context"
-	"strings"
 	"os"
+	"strings"
 	"testing"
 	"time"
 
@@ -717,6 +717,56 @@ func TestPostStorage_SetResponse_AsDuplicate_MergesContent(t *testing.T) {
 	Expect(strings.Contains(note.Result.Content, "primary note")).IsTrue()
 	Expect(strings.Contains(note.Result.Content, "Merged from #")).IsTrue()
 	Expect(strings.Contains(note.Result.Content, "duplicate note")).IsTrue()
+}
+
+func TestPostStorage_Unmerge(t *testing.T) {
+	SetupDatabaseTest(t)
+	defer TeardownDatabaseTest()
+
+	wrong := &cmd.AddNewPost{Title: "Wrong target", Description: "wrong"}
+	right := &cmd.AddNewPost{Title: "Right target", Description: "right"}
+	idea := &cmd.AddNewPost{Title: "Merged idea", Description: "story"}
+	other := &cmd.AddNewPost{Title: "Other merged idea", Description: "other story"}
+	Expect(bus.Dispatch(jonSnowCtx, wrong, right, idea, other)).IsNil()
+	Expect(bus.Dispatch(jonSnowCtx,
+		&cmd.AddVote{Post: wrong.Result, User: jonSnow}, // own vote, must survive
+		&cmd.AddVote{Post: idea.Result, User: jonSnow},
+		&cmd.AddVote{Post: idea.Result, User: aryaStark},
+		&cmd.AddVote{Post: idea.Result, User: sansaStark},
+		&cmd.AddVote{Post: other.Result, User: sansaStark},
+		&cmd.AddNewComment{Post: idea.Result, Content: "a comment"},
+		&cmd.AddNewComment{Post: wrong.Result, Content: "own comment"},
+		&cmd.SetInternalNote{Post: wrong.Result, Content: "own note"},
+		&cmd.SetInternalNote{Post: idea.Result, Content: "idea note"},
+		&cmd.MarkPostAsDuplicate{Post: idea.Result, Original: wrong.Result},
+		&cmd.MarkPostAsDuplicate{Post: other.Result, Original: wrong.Result},
+	)).IsNil()
+
+	expect := func(p *entity.Post, votes, comments int) {
+		get := &query.GetPostByID{PostID: p.ID}
+		list := &query.GetCommentsByPost{Post: p}
+		Expect(bus.Dispatch(jonSnowCtx, get, list)).IsNil()
+		Expect(get.Result.VotesCount).Equals(votes)
+		Expect(list.Result).HasLen(comments)
+	}
+	expect(wrong.Result, 3, 4)
+
+	// Merging into the right idea clears the wrong one, except the voter "other" also brought in.
+	Expect(bus.Dispatch(jonSnowCtx, &cmd.MarkPostAsDuplicate{Post: idea.Result, Original: right.Result})).IsNil()
+	expect(wrong.Result, 2, 2)
+	expect(right.Result, 3, 2)
+	note := &query.GetInternalNote{PostID: wrong.Result.ID}
+	Expect(bus.Dispatch(jonSnowCtx, note)).IsNil()
+	Expect(note.Result.Content).Equals("own note")
+
+	// Changing the status unmerges; the idea keeps its own votes and comments.
+	Expect(bus.Dispatch(jonSnowCtx, &cmd.SetPostResponse{Post: idea.Result, StatusSlug: "open"})).IsNil()
+	expect(right.Result, 0, 0)
+	expect(idea.Result, 3, 1)
+
+	// Deleting a merged idea leaves what it contributed.
+	Expect(bus.Dispatch(jonSnowCtx, &cmd.SetPostResponse{Post: other.Result, StatusSlug: "deleted"})).IsNil()
+	expect(wrong.Result, 2, 2)
 }
 
 func TestPostStorage_SetResponse_AsDeleted(t *testing.T) {

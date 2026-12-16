@@ -168,7 +168,7 @@ func TestNotifyAboutStatusChangeTask_Duplicate(t *testing.T) {
 	bus.AddHandler(func(ctx context.Context, q *query.ListActiveStatusesForTenant) error {
 		q.Result = []*entity.Status{
 			{Slug: "open", Label: "Open", Kind: "open"},
-			{Slug: "duplicate", Label: "Duplicate", Kind: "duplicate"},
+			{Slug: "duplicate", Label: "Merged", Kind: "duplicate"},
 		}
 		return nil
 	})
@@ -218,7 +218,7 @@ func TestNotifyAboutStatusChangeTask_Duplicate(t *testing.T) {
 		"siteName":    "Demonstration",
 		"content":     template.HTML(""),
 		"duplicate":   "<a href='http://domain.com/posts/1/add-support-for-typescript'>Add support for TypeScript</a>",
-		"status":      "Duplicate",
+		"status":      "Merged",
 		"view":        "<a href='http://domain.com/posts/2/i-need-typescript'>view it on your browser</a>",
 		"change":      "<a href='http://domain.com/settings'>change your notification preferences</a>",
 		"unsubscribe": "<a href='http://domain.com/posts/2/i-need-typescript'>unsubscribe from it</a>",
@@ -237,7 +237,7 @@ func TestNotifyAboutStatusChangeTask_Duplicate(t *testing.T) {
 	Expect(addNewNotification).IsNotNil()
 	Expect(addNewNotification.PostID).Equals(post.ID)
 	Expect(addNewNotification.Link).Equals("/posts/2/i-need-typescript")
-	Expect(addNewNotification.Title).Equals("**Jon Snow** changed status of **I need TypeScript** to **Duplicate**")
+	Expect(addNewNotification.Title).Equals("**Jon Snow** changed status of **I need TypeScript** to **Merged**")
 	Expect(addNewNotification.User).Equals(mock.AryaStark)
 
 	Expect(triggerWebhooks).IsNotNil()
@@ -245,7 +245,7 @@ func TestNotifyAboutStatusChangeTask_Duplicate(t *testing.T) {
 	Expect(triggerWebhooks.Props).ContainsProps(webhook.Props{
 		"post_old_status_slug":               "open",
 		"post_old_status_label":              "Open",
-		"post_status_label":                  "Duplicate",
+		"post_status_label":                  "Merged",
 		"post_id":                            post.ID,
 		"post_number":                        post.Number,
 		"post_title":                         post.Title,

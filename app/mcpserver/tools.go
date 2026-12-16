@@ -80,7 +80,7 @@ var Catalog = []Tool{
 		Description: "Delete an idea permanently." + adminWarn,
 		Fields:      []Field{number, b("text", "string", "Optional reason shown to subscribers.")}},
 	{Name: "upvora_ideas_set_status", Method: "PUT", Path: "/api/v1/posts/{number}/status", MinRole: staff,
-		Description: "Set an idea's status and optional public response (staff). Notifies subscribers.",
+		Description: "Set an idea's status and optional public response (staff). Notifies subscribers. Moving an idea off duplicate unmerges it: the votes and comments it added to the other idea are removed there.",
 		Fields: []Field{number,
 			req(b("status", "string", "Active status slug (see upvora_statuses_list or the tenant's statuses).")),
 			b("text", "string", "Public response text."),

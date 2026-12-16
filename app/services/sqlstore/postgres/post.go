@@ -15,7 +15,6 @@ import (
 	"github.com/gosimple/slug"
 	"github.com/lib/pq"
 
-	"github.com/getfider/fider/app/pkg/bus"
 	"github.com/getfider/fider/app/pkg/env"
 
 	"github.com/getfider/fider/app"
@@ -161,6 +160,13 @@ func setPostResponse(ctx context.Context, c *cmd.SetPostResponse) error {
 			respondedAt = c.Post.Response.RespondedAt
 		}
 
+		// Leaving "duplicate" undoes the merge. Deleting does not: the merged content stays on the original.
+		if c.StatusSlug != enum.PostDeleted.Name() {
+			if err := unmergePost(trx, tenant, user, c.Post.ID); err != nil {
+				return err
+			}
+		}
+
 		_, err := trx.Execute(`
 		UPDATE posts
 		SET response = $3, original_id = NULL, response_date = $4, response_user_id = $5, status_slug = $6
@@ -199,6 +205,58 @@ func setPostResponse(ctx context.Context, c *cmd.SetPostResponse) error {
 	})
 }
 
+// unmergePost takes back the votes, comments and internal note that merging
+// this post added to its original. It does nothing for a post that isn't merged.
+func unmergePost(trx *dbx.Trx, tenant *entity.Tenant, user *entity.User, postID int) error {
+	// A voter who also came in through another idea merged into the same original keeps the vote.
+	_, err := trx.Execute(`
+	UPDATE post_votes v
+	SET merged_from_id = other.id
+	FROM posts p
+	JOIN posts other ON other.original_id = p.original_id AND other.tenant_id = p.tenant_id AND other.id <> p.id
+	JOIN post_votes ov ON ov.post_id = other.id
+	WHERE p.id = $1 AND p.tenant_id = $2
+	AND v.post_id = p.original_id AND v.merged_from_id = p.id AND v.user_id = ov.user_id
+	`, postID, tenant.ID)
+	if err != nil {
+		return errors.Wrap(err, "failed to reassign shared votes of post with id '%d'", postID)
+	}
+
+	_, err = trx.Execute(`
+	DELETE FROM post_votes v USING posts p
+	WHERE p.id = $1 AND p.tenant_id = $2 AND v.post_id = p.original_id AND v.merged_from_id = p.id
+	`, postID, tenant.ID)
+	if err != nil {
+		return errors.Wrap(err, "failed to unmerge votes of post with id '%d'", postID)
+	}
+
+	_, err = trx.Execute(`
+	UPDATE comments c SET deleted_at = NOW(), deleted_by_id = $3
+	FROM posts p
+	WHERE p.id = $1 AND p.tenant_id = $2 AND c.post_id = p.original_id AND c.merged_from_id = p.id AND c.deleted_at IS NULL
+	`, postID, tenant.ID, user.ID)
+	if err != nil {
+		return errors.Wrap(err, "failed to unmerge comments of post with id '%d'", postID)
+	}
+
+	// Only an unedited copy of the note is removed; anything the team changed since stays.
+	_, err = trx.Execute(`
+	UPDATE post_internal_notes o
+	SET content = REPLACE(REPLACE(o.content, E'\n\n' || m.block, ''), m.block, ''), updated_at = NOW()
+	FROM (
+		SELECT p.tenant_id, p.original_id, '--- Merged from #' || p.number || ' ---' || E'\n' || n.content AS block
+		FROM posts p
+		JOIN post_internal_notes n ON n.post_id = p.id AND n.tenant_id = p.tenant_id AND n.content <> ''
+		WHERE p.id = $1 AND p.tenant_id = $2
+	) m
+	WHERE o.post_id = m.original_id AND o.tenant_id = m.tenant_id AND POSITION(m.block IN o.content) > 0
+	`, postID, tenant.ID)
+	if err != nil {
+		return errors.Wrap(err, "failed to unmerge internal note of post with id '%d'", postID)
+	}
+	return nil
+}
+
 func markPostAsDuplicate(ctx context.Context, c *cmd.MarkPostAsDuplicate) error {
 	return using(ctx, func(trx *dbx.Trx, tenant *entity.Tenant, user *entity.User) error {
 		// Merging copies the duplicate's description/comments into the original.
@@ -221,16 +279,21 @@ func markPostAsDuplicate(ctx context.Context, c *cmd.MarkPostAsDuplicate) error 
 			respondedAt = c.Post.Response.RespondedAt
 		}
 
-		var users []*dbEntities.User
-		err := trx.Select(&users, "SELECT user_id AS id FROM post_votes WHERE post_id = $1 AND tenant_id = $2", c.Post.ID, tenant.ID)
-		if err != nil {
-			return errors.Wrap(err, "failed to get votes of post with id '%d'", c.Post.ID)
+		// Merging again (into the same or another idea) first takes back what the previous merge added.
+		if err := unmergePost(trx, tenant, user, c.Post.ID); err != nil {
+			return err
 		}
 
-		for _, u := range users {
-			err := bus.Dispatch(ctx, &cmd.AddVote{Post: c.Original, User: u.ToModel(ctx)})
+		if c.Original.CanBeVoted() {
+			_, err := trx.Execute(`
+			INSERT INTO post_votes (tenant_id, user_id, post_id, created_at, merged_from_id)
+			SELECT tenant_id, user_id, $3, $4, post_id
+			FROM post_votes
+			WHERE post_id = $1 AND tenant_id = $2
+			ON CONFLICT DO NOTHING
+			`, c.Post.ID, tenant.ID, c.Original.ID, time.Now())
 			if err != nil {
-				return err
+				return errors.Wrap(err, "failed to merge votes of post with id '%d'", c.Post.ID)
 			}
 		}
 
@@ -239,11 +302,11 @@ func markPostAsDuplicate(ctx context.Context, c *cmd.MarkPostAsDuplicate) error 
 
 		// 1) The duplicate's description becomes a comment on the primary,
 		//    authored by the duplicate's reporter, linking back to it.
-		_, err = trx.Execute(`
-		INSERT INTO comments (tenant_id, post_id, content, user_id, created_at, is_approved)
+		_, err := trx.Execute(`
+		INSERT INTO comments (tenant_id, post_id, content, user_id, created_at, is_approved, merged_from_id)
 		SELECT p.tenant_id, $3,
 		       'Merged from [#' || p.number || ': ' || p.title || '](/posts/' || p.number || '/' || p.slug || ')' || E'\n\n' || p.description,
-		       p.user_id, NOW(), TRUE
+		       p.user_id, NOW(), TRUE, p.id
 		FROM posts p
 		WHERE p.id = $1 AND p.tenant_id = $2 AND COALESCE(p.description, '') <> ''
 		`, c.Post.ID, tenant.ID, c.Original.ID)
@@ -254,10 +317,10 @@ func markPostAsDuplicate(ctx context.Context, c *cmd.MarkPostAsDuplicate) error 
 		// 2) Comments (public and internal) copy over with their original
 		//    authors, timestamps and visibility, marked with their origin.
 		_, err = trx.Execute(`
-		INSERT INTO comments (tenant_id, post_id, content, user_id, created_at, is_internal, is_approved)
+		INSERT INTO comments (tenant_id, post_id, content, user_id, created_at, is_internal, is_approved, merged_from_id)
 		SELECT cm.tenant_id, $3,
 		       cm.content || E'\n\n' || '*(merged from #' || p.number || ')*',
-		       cm.user_id, cm.created_at, cm.is_internal, cm.is_approved
+		       cm.user_id, cm.created_at, cm.is_internal, cm.is_approved, p.id
 		FROM comments cm
 		JOIN posts p ON p.id = cm.post_id AND p.tenant_id = cm.tenant_id
 		WHERE cm.post_id = $1 AND cm.tenant_id = $2 AND cm.deleted_at IS NULL
