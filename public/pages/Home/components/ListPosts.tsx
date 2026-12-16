@@ -22,7 +22,6 @@ const ListPostItem = (props: {
   post: Post
   user?: CurrentUser
   tags: Tag[]
-  rank?: number
   showStatus?: boolean
   hideProductChip?: boolean
   onPostClick?: (postNumber: number, slug: string) => void
@@ -128,7 +127,7 @@ const ListPostItem = (props: {
         </div>
       </div>
       <div className="c-post__side">
-        {props.rank !== undefined && <span className="c-post__rank">#{props.rank}</span>}
+        <span className="c-post__number">#{props.post.number}</span>
         <span className="c-post__cmts">
           <Icon sprite={IconChatAlt2} className="h-4 w-4" />
           {props.post.commentsCount}
@@ -208,11 +207,10 @@ export const ListPosts = (props: ListPostsProps) => {
         </VStack>
       ) : (
         <>
-          {visiblePosts.map((post, idx) => (
+          {visiblePosts.map((post) => (
             <ListPostItem
               key={post.id}
               post={post}
-              rank={idx + 1}
               tags={props.tags.filter((tag) => post.tags.indexOf(tag.slug) >= 0)}
               showStatus={props.showStatus}
               hideProductChip={props.hideProductChip}

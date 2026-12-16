@@ -87,7 +87,7 @@ export class PostStatus {
   public static Started = new PostStatus("Started", "started", true, false, true)
   public static Completed = new PostStatus("Completed", "completed", true, true, true)
   public static Declined = new PostStatus("Declined", "declined", true, true, true)
-  public static Duplicate = new PostStatus("Duplicate", "duplicate", true, true, true)
+  public static Duplicate = new PostStatus("Merged", "duplicate", true, true, true)
   public static Deleted = new PostStatus("Deleted", "deleted", false, true, true)
 
   public static Get(value: string): PostStatus {

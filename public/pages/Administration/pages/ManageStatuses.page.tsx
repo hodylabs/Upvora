@@ -35,7 +35,7 @@ const kindOptions = (): SelectOption[] => [
   { value: "active", label: i18n._({ id: "admin.statuses.kind.active", message: "Active — accepted, in progress" }) },
   { value: "closed-completed", label: i18n._({ id: "admin.statuses.kind.closedcompleted", message: "Closed (completed) — done, positive resolution" }) },
   { value: "closed-declined", label: i18n._({ id: "admin.statuses.kind.closeddeclined", message: "Closed (declined) — closed without action" }) },
-  { value: "duplicate", label: i18n._({ id: "admin.statuses.kind.duplicate", message: "Duplicate — merged into another post" }) },
+  { value: "duplicate", label: i18n._({ id: "admin.statuses.kind.duplicate", message: "Merged (combined into another post)" }) },
 ]
 
 const colorOptions = (): SelectOption[] => [

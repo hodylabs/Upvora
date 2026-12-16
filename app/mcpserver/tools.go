@@ -84,7 +84,7 @@ var Catalog = []Tool{
 		Fields: []Field{number,
 			req(b("status", "string", "Active status slug (see upvora_statuses_list or the tenant's statuses).")),
 			b("text", "string", "Public response text."),
-			b("originalNumber", "integer", "Required when status is duplicate: the original idea's number.")}},
+			b("originalNumber", "integer", "Required when status is duplicate (shown as Merged on the board): the original idea's number.")}},
 	{Name: "upvora_ideas_set_privacy", Method: "POST", Path: "/api/v1/posts/{number}/privacy", MinRole: member,
 		Description: "Make an idea private or public. Staff: either way. Members: only their own private idea to public, if allowed.",
 		Fields:      []Field{number, req(b("isPrivate", "boolean", "true = private, false = public."))}},

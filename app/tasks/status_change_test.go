@@ -398,6 +398,6 @@ func TestNotifyAboutStatusChangeTask_Duplicate_EscapesOriginalTitleInEmail(t *te
 	Expect(emailmock.MessageHistory[0].Props["duplicate"]).Equals(escapedLink)
 
 	message := email.RenderMessage(context.Background(), emailmock.MessageHistory[0].TemplateName, email.NoReply, emailmock.MessageHistory[0].Props)
-	Expect(message.Body).ContainsSubstring("has been closed as a <strong>duplicate</strong> of " + escapedLink + ".")
+	Expect(message.Body).ContainsSubstring("has been <strong>merged</strong> into " + escapedLink + ".")
 	Expect(strings.Contains(message.Body, "<h1>")).IsFalse()
 }

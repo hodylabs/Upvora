@@ -242,7 +242,7 @@ func markPostAsDuplicate(ctx context.Context, c *cmd.MarkPostAsDuplicate) error 
 		_, err = trx.Execute(`
 		INSERT INTO comments (tenant_id, post_id, content, user_id, created_at, is_approved)
 		SELECT p.tenant_id, $3,
-		       'Merged from duplicate [#' || p.number || ': ' || p.title || '](/posts/' || p.number || '/' || p.slug || ')' || E'\n\n' || p.description,
+		       'Merged from [#' || p.number || ': ' || p.title || '](/posts/' || p.number || '/' || p.slug || ')' || E'\n\n' || p.description,
 		       p.user_id, NOW(), TRUE
 		FROM posts p
 		WHERE p.id = $1 AND p.tenant_id = $2 AND COALESCE(p.description, '') <> ''
@@ -256,7 +256,7 @@ func markPostAsDuplicate(ctx context.Context, c *cmd.MarkPostAsDuplicate) error 
 		_, err = trx.Execute(`
 		INSERT INTO comments (tenant_id, post_id, content, user_id, created_at, is_internal, is_approved)
 		SELECT cm.tenant_id, $3,
-		       cm.content || E'\n\n' || '*(from duplicate #' || p.number || ')*',
+		       cm.content || E'\n\n' || '*(merged from #' || p.number || ')*',
 		       cm.user_id, cm.created_at, cm.is_internal, cm.is_approved
 		FROM comments cm
 		JOIN posts p ON p.id = cm.post_id AND p.tenant_id = cm.tenant_id
@@ -270,7 +270,7 @@ func markPostAsDuplicate(ctx context.Context, c *cmd.MarkPostAsDuplicate) error 
 		_, err = trx.Execute(`
 		INSERT INTO post_internal_notes (tenant_id, post_id, content, updated_by, updated_at)
 		SELECT n.tenant_id, $3,
-		       E'--- From duplicate #' || p.number || ' ---' || E'\n' || n.content,
+		       E'--- Merged from #' || p.number || ' ---' || E'\n' || n.content,
 		       n.updated_by, NOW()
 		FROM post_internal_notes n
 		JOIN posts p ON p.id = n.post_id AND p.tenant_id = n.tenant_id

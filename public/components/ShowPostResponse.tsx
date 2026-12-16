@@ -84,7 +84,7 @@ const getStatusTranslation = (status: PostStatus, tenantStatus: Status | null): 
     case PostStatus.Declined:
       return <Trans id="enum.poststatus.declined">Declined</Trans>
     case PostStatus.Duplicate:
-      return <Trans id="enum.poststatus.duplicate">Duplicate</Trans>
+      return <Trans id="enum.poststatus.duplicate">Merged</Trans>
     case PostStatus.Deleted:
       return <Trans id="enum.poststatus.deleted">Deleted</Trans>
     default:

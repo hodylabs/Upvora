@@ -688,7 +688,7 @@ func TestPostStorage_SetResponse_AsDuplicate_MergesContent(t *testing.T) {
 	var descComment, publicCopy, internalCopy *entity.Comment
 	for _, cm := range comments.Result {
 		switch {
-		case strings.Contains(cm.Content, "Merged from duplicate"):
+		case strings.Contains(cm.Content, "Merged from [#"):
 			descComment = cm
 		case strings.Contains(cm.Content, "a public comment"):
 			publicCopy = cm
@@ -704,7 +704,7 @@ func TestPostStorage_SetResponse_AsDuplicate_MergesContent(t *testing.T) {
 	Expect(descComment.IsInternal).IsFalse()
 
 	Expect(publicCopy).IsNotNil()
-	Expect(strings.Contains(publicCopy.Content, "(from duplicate #")).IsTrue()
+	Expect(strings.Contains(publicCopy.Content, "(merged from #")).IsTrue()
 	Expect(publicCopy.User.ID).Equals(aryaStark.ID)
 	Expect(publicCopy.IsInternal).IsFalse()
 
@@ -715,7 +715,7 @@ func TestPostStorage_SetResponse_AsDuplicate_MergesContent(t *testing.T) {
 	note := &query.GetInternalNote{PostID: newPost1.Result.ID}
 	Expect(bus.Dispatch(jonSnowCtx, note)).IsNil()
 	Expect(strings.Contains(note.Result.Content, "primary note")).IsTrue()
-	Expect(strings.Contains(note.Result.Content, "From duplicate #")).IsTrue()
+	Expect(strings.Contains(note.Result.Content, "Merged from #")).IsTrue()
 	Expect(strings.Contains(note.Result.Content, "duplicate note")).IsTrue()
 }
 

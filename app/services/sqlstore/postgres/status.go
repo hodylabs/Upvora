@@ -33,7 +33,7 @@ var builtInStatusSeeds = []dbEntities.Status{
 	{Slug: "started", Label: "Started", Kind: "active", Color: "blue", Icon: "sparkles-outline", ShowOnHome: true, ShowOnRoadmap: true, Filterable: true, SortOrder: 30, IsSystem: true, IsActive: true},
 	{Slug: "completed", Label: "Completed", Kind: "closed-completed", Color: "green", Icon: "check-circle", ShowOnHome: true, ShowOnRoadmap: true, Filterable: true, SortOrder: 40, IsSystem: true, IsActive: true},
 	{Slug: "declined", Label: "Declined", Kind: "closed-declined", Color: "red", Icon: "thumbsdown", ShowOnHome: true, ShowOnRoadmap: false, Filterable: true, SortOrder: 50, IsSystem: true, IsActive: true},
-	{Slug: "duplicate", Label: "Duplicate", Kind: "duplicate", Color: "yellow", Icon: "duplicate", ShowOnHome: true, ShowOnRoadmap: false, Filterable: true, SortOrder: 60, IsSystem: true, IsActive: true},
+	{Slug: "duplicate", Label: "Merged", Kind: "duplicate", Color: "yellow", Icon: "duplicate", ShowOnHome: true, ShowOnRoadmap: false, Filterable: true, SortOrder: 60, IsSystem: true, IsActive: true},
 }
 
 const statusSelectCols = `id, tenant_id, slug, label, kind, color, icon, show_on_home, show_on_roadmap, filterable,
